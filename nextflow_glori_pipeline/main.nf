@@ -7,10 +7,18 @@ params {
     
     // 2. Output Directories
     combined_fastq_dir = "${projectDir}/combined_fastq"
-    trimmed_fastq_dir  = "${projectDir}//trimmed_fastq"
-    atog_fastq_dir     = "${projectDir}/processing/glori/atog_fastq"
-    alignment_dir      = "${projectDir}/processing/glori/alignment"
-    mpileup_dir        = "${projectDir}/processing/glori/mpileup"
+    trimmed_fastq_dir  = "${projectDir}/trimmed_fastq"
+    atog_fastq_dir     = "${projectDir}/atog_fastq"
+    alignment_dir      = "${projectDir}/alignment"
+    mpileup_dir        = "${projectDir}/mpileup"
+
+    si_alignment_dir                = "${projectDir}/alignment/spikein"
+    genome_alignment_dir            = "${projectDir}/alignment/genome"
+    si_alignment_processing_dir     = "${projectDir}/alignment/spikein/processing"
+    genome_alignment_processing_dir = "${projectDir}/alignment/genome/processing"
+    genome_mpileup_dir              = "${projectDir}/mpileup/genome"
+    si_mpileup_dir                  = "${projectDir}/mpileup/spikein"
+    genome_setup_dir                = "${projectDir}/genome_setup"
 
     // 3. Reference Genomes & Resource Files
     build_index = false
@@ -25,13 +33,7 @@ params {
     apos_exons_dir          = "${projectDir}/genome_setup/apos_exons"
     chunks_dir              = "${projectDir}/genome_setup/chunks100"
 
-    // 4. Derived Paths
-    si_alignment_dir                = "${alignment_dir}/spikein"
-    genome_alignment_dir            = "${alignment_dir}/genome"
-    si_alignment_processing_dir     = "${alignment_dir}/spikein/processing"
-    genome_alignment_processing_dir = "${alignment_dir}/genome/processing"
-    genome_mpileup_dir              = "${mpileup_dir}/genome"
-    si_mpileup_dir                  = "${mpileup_dir}/spikein"
+    
 }
 
 workflow {
@@ -130,9 +132,7 @@ workflow {
     spikeInMpileup(siBackConvert, spikein_fasta_ch)
 
     // Generate mpileup for genome alignments in 100-line chunks and then combine
-    all_alignment_files_ch = genomeBackConvert.out
-        .flatMap { sample, bam, bai -> [bam, bai] }
-        .collect()
+    all_alignment_files_ch = genomeBackConvert.flatMap { sample, bam, bai -> [bam, bai] }.collect()
 
     individual_mpileups_ch = runMpileup(streaming_chunks_ch, all_alignment_files_ch, raw_fasta_ch)
     all_completed_chunks_ch = individual_mpileups_ch.mpileup_tsv.collect()
@@ -147,7 +147,7 @@ process genomeRCandAtoG {
 
     container 'bioconductor/bioconductor_docker:RELEASE_3_18'
 
-    publishDir file(params.combined_genome_fasta).getParent(), mode: 'copy'
+    publishDir params.genome_setup_dir, mode: 'copy'
 
     input:
     path genome_fasta
@@ -184,7 +184,7 @@ process transcriptomeApositions {
 
     container 'bioconductor/bioconductor_docker:RELEASE_3_18'
 
-    publishDir file(params.apos_exons_dir), mode: 'copy'
+    publishDir params.apos_exons_dir, mode: 'copy'
 
     input:
     path genome_fasta
